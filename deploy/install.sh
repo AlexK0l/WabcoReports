@@ -52,7 +52,7 @@ systemctl is-active --quiet wabco-reports 2>/dev/null && touch "$backup/running"
 rev=$(mktemp -d "$home/releases/app.XXXXXXXX")
 chmod 0755 "$rev"
 install -d -m 0755 "$rev/static" "$rev/fonts"
-install -m 0644 web.py worker.py report.py odr.py manage.py "$rev/"
+install -m 0644 web.py worker.py report.py odr.py manage.py policy.py "$rev/"
 install -m 0644 static/* "$rev/static/"
 install -m 0644 fonts/* "$rev/fonts/"
 if [[ ! -f "$etc/users.json" ]]; then

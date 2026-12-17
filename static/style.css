@@ -78,3 +78,48 @@ li:before{content:"0" counter(item);font-size:12px;color:var(--accent);font-weig
 @media(max-width:850px){#signin,.intro{padding:36px 29px}.panels{grid-template-columns:minmax(0,1fr)}.card{padding:24px}.intro{display:flex;flex-direction:column;justify-content:center}#login{grid-template-columns:1fr 1.12fr}}
 @media(max-width:660px){.top{height:64px}.brand{font-size:18px}.brand img{width:32px;height:32px;margin-right:8px}#label{display:none}main{padding:25px 0}.wrap{width:calc(100% - 32px)}#login{grid-template-columns:minmax(0,1fr)}.intro{min-height:152px;padding:25px 22px}.intro h1{font-size:26px;margin:10px 0 0;letter-spacing:-1px}.intro p{display:none}.truck{position:absolute;right:6px;bottom:15px;width:37%;margin:0}#signin{padding:27px 22px 32px}#signin h2{font-size:23px}#signin p{font-size:14px;margin-bottom:20px}footer{align-items:flex-start;flex-direction:column;gap:7px;padding:15px 0}.card{padding:21px 17px}h2{font-size:20px}.panels{gap:15px;margin-top:21px}#workspace h1{font-size:29px}.notice{font-size:12px}#metrics b{font-size:18px}#metrics div{padding:11px}#filename{font-size:15px}.end{font-size:13px}}
 @media(max-width:410px){.truck{display:none}.intro{min-height:132px}}
+
+/* Document switcher and warranty review */
+#tabs{display:flex;gap:26px;margin:0 0 31px;border-bottom:1px solid var(--line)}
+#tabs button{padding:0 1px 14px;border-bottom:3px solid transparent;color:var(--muted);font-size:15px}
+#tabs button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+#tabs button:hover,summary:hover{color:var(--accent)}
+#workspace .panels{align-items:start}
+#reportPane .panels{align-items:stretch}
+#policyPane :is(h3,p,dd,a,summary){overflow-wrap:anywhere}
+#policyPane .row{gap:10px;flex-wrap:wrap}
+#policyPane .tag{display:inline-block}
+#policyDrop{border:1.6px dashed #95bcb8;background:#f6faf9;border-radius:12px;text-align:center;margin-top:22px;padding:27px 14px}
+#policyDrop.active{border-color:var(--accent);box-shadow:0 0 0 3px #68b7ac;background:#ebfbf5}
+#policyDrop h3{margin:12px auto 6px}
+#policyDrop button{margin:16px auto 0}
+#policyDrop p,.hint,#policyPane details,#previousBox,#policyDownload,#activePolicy p,#policyPane dl{font-size:14px}
+.hint,#policyStatus,#policyError,#policyWarnings,#applyError,#policyDownload,#previousBox,#policyReview{margin-top:17px}
+#policyStatus{padding:14px 18px;font-size:14px;border-radius:9px;color:#075b50;background:#e1f3eb}
+#activeDate{margin:16px 0 5px}
+#policyPane dl{margin:14px 0}
+#policyPane dt{color:var(--muted);margin:14px 0 5px}
+#policyPane dd{margin:0;line-height:1.45;font-weight:bold}
+#policyPane summary{cursor:pointer;font-weight:bold;color:var(--accent);line-height:1.5}
+#policyDownload{display:inline-block}
+#previousBox{padding-top:16px;border-top:1px solid var(--line)}
+#previousBox button{margin-top:8px;text-align:left}
+.policyDate{max-width:250px}
+#policyPane input,#policyPane textarea{min-width:0;font:inherit}
+#policyPane textarea{resize:vertical;min-height:77px;width:100%;padding:11px 14px;border:1px solid #bbcbd3;border-radius:9px;color:var(--ink);line-height:1.45}
+#policyPane textarea:focus-visible,summary:focus-visible{outline:3px solid #54beaa;outline-offset:3px}
+#policyFields section{border-top:1px solid var(--line);margin-top:23px;padding-top:21px}
+#policyFields details{margin-top:12px;line-height:1.55}
+#policyFields details p{background:var(--bg,#f4f7f8);padding:11px 16px;margin-top:8px;border-left:3px solid #95bcb8}
+.reviewGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 16px}
+.reviewGrid .wide{grid-column:span 2}
+.reviewGrid .full{grid-column:1/-1}
+.reviewGrid small{display:block;color:var(--muted);margin-top:6px;overflow-wrap:anywhere}
+.confirmPolicy{display:flex;gap:12px;line-height:1.5;align-items:flex-start;cursor:pointer}
+#policyConfirm{accent-color:var(--accent);flex:none;width:19px;height:19px;margin:1px 0}
+#applyPolicy{max-width:340px}
+@media(max-width:660px){
+#tabs{gap:16px;margin-bottom:22px}#tabs button{font-size:13px;padding:0 0 11px;text-align:left}
+#policyPane h1{font-size:28px}.reviewGrid{grid-template-columns:minmax(0,1fr)}
+.reviewGrid .wide{grid-column:1/-1}#policyPane input,#policyPane textarea{font-size:16px}
+}

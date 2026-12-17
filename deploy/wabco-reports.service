@@ -6,6 +6,8 @@ After=network.target
 Type=simple
 User=wabco-reports
 Group=wabco-reports
+StateDirectory=wabco-reports
+StateDirectoryMode=0700
 WorkingDirectory=/opt/wabco-reports/current
 EnvironmentFile=/etc/wabco-reports/service.env
 Environment=PYTHONDONTWRITEBYTECODE=1 LANG=C.UTF-8

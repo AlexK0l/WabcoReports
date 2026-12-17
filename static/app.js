@@ -31,6 +31,7 @@ function updateSession(data){
   show('workspace',!!data.authenticated);show('session',!!data.authenticated);
   $('password').value='';
   if ($('password').type==='text') $('eye').click();
+  if (window.warranty) window.warranty.reset(!!data.authenticated);
 }
 async function request(path,body,headers={}){
   const res=await fetch('/api/'+path,{method:body===undefined?'GET':'POST',
@@ -96,12 +97,14 @@ $('upload').onsubmit=async ev=>{
   message('error');setBusy(true);
   const old=sessionNumber;
   try{
-    const a=await request('report',source,{'Content-Type':'application/pdf','X-Source-Name':encodeURIComponent(source.name)});
+    const version=window.warranty?.id();
+    const a=await request('report',source,{'Content-Type':'application/pdf','X-Source-Name':encodeURIComponent(source.name),
+      ...(version?{'X-Policy-Id':version}:{})});
     if(sessionNumber!==old)return;
     link('pdf',a.pdf,'application/pdf',a.name+'.pdf');
     link('csv',a.csv,'text/csv;charset=utf-8',a.name+'_trips.csv');
     text('model',a.model||'Отчёт ODR');
-    text('metadata',[a.vin?'VIN '+a.vin:'',a.date,'5 страниц'].filter(Boolean).join(' · '));
+    text('metadata',[a.vin?'VIN '+a.vin:'',a.date,'5 страниц','Политика от '+a.policy_date+(a.policy_id==='original'?'':' / '+a.policy_id.slice(0,8))].filter(Boolean).join(' · '));
     for (const [v,l] of [[a.count,'Рейсов в анализе'],[a.km+' км','Общий пробег'],[a.over??'—','С перегрузкой'],[a.steady??'—','Все замеры выше порога']]){
       const cell=document.createElement('div'),b=document.createElement('b');
       b.textContent=v;cell.append(b,document.createTextNode(l));$('metrics').append(cell);

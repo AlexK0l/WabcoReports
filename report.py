@@ -1,6 +1,8 @@
 """Five-page A4 report with variable row counts and a separate complete CSV."""
 from collections import Counter
 import math
+from copy import copy
+import policy as warranty
 import io
 from pathlib import Path
 from reportlab.pdfbase.ttfonts import TTFont
@@ -42,7 +44,14 @@ def tolines(text,w,size,font):
 class Page:
     def __init__(self,r,n,heading,title,sections,policy,compact=False):
         self.r=r;self.n=n;self.heading=heading;self.title=title
+        self.terms=getattr(r,'terms',warranty.DEFAULT)
+        self.custom=self.terms['id']!='original'
         self.policy=policy;self.compact=compact
+        if self.custom:
+            keys={1:['base','load','use'],2:['load'],3:['use','load'],4:['brake'],
+                  5:['base','brake','decision']}[n]
+            refs=list(dict.fromkeys(self.terms[k+'_ref'] for k in keys if self.terms[k+'_ref']))
+            self.policy=('п. ' if len(refs)==1 else 'пп. ')+', '.join(refs) if refs else ''
         self.src=ranges(set().union(*(r.sources[k] for k in sections.split())))
         self.ops=[];self.y=0
     def text(self,x,y,t,sz=10,f='I',color=I,align='l',bound=B,url=None):
@@ -151,7 +160,11 @@ class Page:
         self.text(0,85,self.title,size,'B',N)
         self.box(0,773,B,.7,L)
         self.text(0,784,brief(name,46)+'   ·   стр. '+self.src,8.4,'B',T,bound=B-58)
-        self.text(0,801,'Гарантийная политика САТ от 01.04.2026    ·    '+self.policy,8.3,'I',G,bound=B-58)
+        version='Гарантийная политика САТ от '+warranty.human_date(self.terms)
+        if self.custom:version+='   /   '+self.terms['id'][:8]
+        if self.policy:version+='    ·    '+self.policy
+        for j,line in enumerate(tolines(version,B-58,8.3,'I')[:2]):
+            self.text(0,801+j*11,line,8.3,'I',G,bound=B-58)
         self.text(B,789,f'0{self.n} / 05',9.4,'B',N,'r')
         for items,yoffset,factor in [(self.ops,0,1),(ops,y0,ratio)]:
             for op in items:
@@ -203,7 +216,9 @@ def first_page(r,compact):
         else:summary='Последовательных превышений нет. '
         if r.steady:summary+=f'Минимум выше порога в рейсах № {listids(q,r.steady,65)}. Их общий путь — {fmt(sum(t.km for t in r.steady))} км. Точный путь с перегрузкой неизвестен.'
         q.p(summary,10.15,after=13)
-    q.call('Для гарантии','Для вывода по п. 4.3.1 «д» нужны данные о точности измерений и заводских пределах нагрузок. Правило 110% применяется для расчёта по журналу рейсов.')
+    if q.custom:
+        q.call('Для гарантии',(q.terms['load_note'] or 'Сверить замеры с условиями действующей редакции.')+' Порог 110% применяется для расчёта по журналу рейсов.')
+    else:q.call('Для гарантии','Для вывода по п. 4.3.1 «д» нужны данные о точности измерений и заводских пределах нагрузок. Правило 110% применяется для расчёта по журналу рейсов.')
     return q
 
 def load_page(r,compact):
@@ -211,7 +226,7 @@ def load_page(r,compact):
     q.title2('Настройка WABCO и фактические показатели')
     if r.valid:
         nums=[sum(t.high<=r.base for t in r.valid),sum(r.base<t.high<=r.limit for t in r.valid),len(r.over)]
-        q.table(['Нормативные','Допустимая перегрузка (110%)','Фактические'],[
+        q.table(['Нормативные','До порога учёта (110%)' if q.custom else 'Допустимая перегрузка (110%)','Фактические'],[
             [f'До {tons(r.base)} т включительно',f'Свыше {tons(r.base)} до {tons(r.limit)} т включительно',f'Максимум выше {tons(r.limit)} т'],
             [(f'{n} рейс.  ·  {percent(n,len(r.valid))}',col) for n,col in zip(nums,[N,T,R if r.over else N])]
         ],[150,198,168],'ccc',9.4,6,(),10)
@@ -286,7 +301,7 @@ def brakes_page(r,compact):
         press=[t for t in r.rows if t.pressure is not None]
         if press:
             lo=min(press,key=lambda t:t.pressure);hi=max(press,key=lambda t:t.pressure)
-            q.p(f'Минимум среднего давления команды на торможение — {fmt(lo.pressure,2)} бар в № {lo.no}, максимум — {fmt(hi.pressure,2)} бар в № {hi.no}. Эти диапазоны служат для сравнения. Политика таких пределов не задаёт.',9.8,after=7)
+            q.p(f'Минимум среднего давления команды на торможение — {fmt(lo.pressure,2)} бар в № {lo.no}, максимум — {fmt(hi.pressure,2)} бар в № {hi.no}. Эти диапазоны служат для сравнения.'+('' if q.custom else ' Политика таких пределов не задаёт.'),9.8,after=7)
             rows=[]
             for key,sub in [('До 1,00 вкл.',[t for t in press if t.pressure<=1]),('От 1,60',[t for t in press if t.pressure>=D('1.6')])]:
                 rows.append([key,len(sub),listids(q,sub,152)])
@@ -359,12 +374,12 @@ def final_page(r,compact):
     controls=[]
     if r.over:
         sample=[max(r.over,key=lambda t:t.high)]+sorted(r.steady,key=lambda t:-t.low)[:3]
-        controls.append([('Нагрузка',R),'Сверить весовые талоны для № '+ids(sample)+' с пределами полной массы и нагрузок на оси. П. 4.3.1 «д» не даёт дополнительного допуска 10%.'])
+        controls.append([('Нагрузка',R),'Сверить весовые талоны для № '+ids(sample)+' с пределами полной массы и нагрузок на оси.'+(' См. условия на стр. 1.' if q.custom else ' П. 4.3.1 «д» не даёт дополнительного допуска 10%.')])
     else:controls.append(['Нагрузка','Превышений в доступных максимумах нет.' if r.valid else 'Уточнить параметры нагрузки в блоке. Без них оценка перегрузки невозможна.'])
     if r.speed:
         sample=[t for t in r.steady if t.speed>90][:4]+[max(r.speed,key=lambda t:t.speed)]
-        controls.append(['Скорость',f'Для № {ids(sample)} сверить тахограф, время загрузки, ограничения маршрута и требования руководства (п. 4.3.1 «а»).'])
-    else:controls.append(['Скорость','Проверить совместные записи времени, скорости и нагрузки при наличии ограничений по маршруту.'])
+        controls.append(['Скорость',f'Для № {ids(sample)} сверить тахограф, время загрузки и ограничения маршрута.'+(' '+q.terms['use_note'] if q.custom else ' См. п. 4.3.1 «а».')])
+    else:controls.append(['Скорость','Проверить совместные записи времени, скорости и нагрузки при наличии ограничений по маршруту.'+(' '+q.terms['use_note'] if q.custom else '')])
     controls.append(['Пневматика','Выгрузка не заменяет проверку герметичности и тормозных усилий. Подтверждения утечки или механической поломки по одним счётчикам нет.'])
     if codes:
         sensor=any(d.name=='69.04' for d in codes)
@@ -372,11 +387,25 @@ def final_page(r,compact):
     q.table(['Параметр','Рекомендации по данным выгрузки'],controls,[104,413],'ll',9.45,4.6,after=9)
     def rem(v):
         return ('осталось '+fmt(v-r.odo)+' км') if r.odo<v else ('превышение '+fmt(r.odo-v)+' км' if r.odo>v else 'предел достигнут')
+    if q.custom:
+        terms=q.terms
+        lines=[]
+        for prefix,label in [('base','Базовая гарантия'),('brake','Пневматические тормоза')]:
+            months,km=terms[prefix+'_months'],terms[prefix+'_km']
+            detail=[str(months)+' мес.' if months else 'срок не указан']
+            detail.append((fmt(km,0)+' км'+(' ('+rem(km)+')' if r.odo!=None else '')) if km else 'пробег не указан')
+            note=' '+terms['brake_note'] if prefix=='brake' else ''
+            lines.append(label+' — '+', '.join(detail)+'.'+note)
+        q.p(' '.join(lines)+' '+terms['period_note']+' Дата передачи неизвестна.',9.55)
+        q.p('По одной выгрузке решение об отказе в гарантии принять нельзя. '+terms['decision_note'],9.6,N,True)
+        return q
     q.p('САТ. Базовый предел 100 000 км'+(' — '+rem(100000) if r.odo!=None else '')+'. Пневматические тормоза без расходных деталей — 150 000 км'+(' ('+rem(150000)+')' if r.odo!=None else '')+'. В обоих случаях 24 месяца или до предельного пробега, что наступит раньше. Дата передачи неизвестна.',9.65)
     q.p('Одной выгрузки недостаточно для отказа в гарантии. Подтверждённое нарушение руководства относится к п. 7.3. Причину дефекта и ответственность устанавливает комиссия с участием покупателя и изготовителя или поставщика по п. 7.4.',9.7,N,True)
     return q
 
-def generate(r,source):
+def generate(r,source,active=None):
+    r=copy(r)
+    r.terms=active if active is not None else warranty.DEFAULT
     out=io.BytesIO()
     canvas=Canvas(out,pagesize=A4,pageCompression=1)
     canvas.setTitle('Отчёт об эксплуатации полуприцепа '+r.model)

@@ -4,6 +4,8 @@ import contextlib
 import functools
 from http.cookies import SimpleCookie,CookieError
 import hmac
+import hashlib
+import policy
 import json
 import os
 from pathlib import Path
@@ -26,7 +28,7 @@ sessions={}
 attempts={}
 login_lock=asyncio.Lock()
 job_lock=asyncio.Lock()
-FILES={'/':('static/index.html','text/html; charset=utf-8'),'/app.js':('static/app.js','text/javascript; charset=utf-8'),
+FILES={'/policy.js':('static/policy.js','text/javascript; charset=utf-8'),'/':('static/index.html','text/html; charset=utf-8'),'/app.js':('static/app.js','text/javascript; charset=utf-8'),
        '/style.css':('static/style.css','text/css; charset=utf-8'),'/trailer.svg':('static/trailer.svg','image/svg+xml'),
        '/mark.svg':('static/mark.svg','image/svg+xml')}
 for n in ('400Regular','700Bold'):
@@ -71,8 +73,11 @@ def session(h):
         sess=None;sessions.pop(token,None)
     return token,sess
 
-async def run_worker(data,name):
-    proc=await asyncio.create_subprocess_exec(sys.executable,'-B',str(ROOT/'worker.py'),name,
+async def run_worker(data,name,active=None):
+    task='report' if active else 'preview'
+    header=json.dumps(dict(task=task,filename=name,policy=active)).encode()+b'\n'
+    data[:0]=header
+    proc=await asyncio.create_subprocess_exec(sys.executable,'-B',str(ROOT/'worker.py'),
         stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL,
         env={'LANG':'C.UTF-8','PATH':'/usr/bin:/bin','PYTHONDONTWRITEBYTECODE':'1'})
     try:
@@ -81,9 +86,63 @@ async def run_worker(data,name):
         if proc.returncode is None:
             with contextlib.suppress(ProcessLookupError):proc.kill()
             await proc.wait()
-    if proc.returncode or not out:raise Reject(422,'Не удалось обработать эту структуру PDF. Проверьте текстовую выгрузку ODR Tracker.')
+    if proc.returncode or not out:
+        raise Reject(422,'Не удалось прочитать политику. Проверьте файл.' if task=='preview' else
+                     'Не удалось обработать эту структуру PDF. Проверьте текстовую выгрузку ODR Tracker.')
     if out.startswith(b'{"error"'):raise Reject(422,json.loads(out)['error'])
     return out
+
+def access(h,sess):
+    if session(h)[1] is not sess:raise Reject(401,'Сессия истекла. Войдите заново.')
+
+
+def source_name(h,fallback):
+    name=unquote(h.get('x-source-name','')[:1600])
+    name=re.sub(r'[^\w.() +–-]','_',name).strip()
+    if len(name)>140:name=name[:120]+name[-20:]
+    return name or fallback
+
+
+async def change_policy(path,h,receive,sess):
+    if job_lock.locked():raise Reject(503,'Дождитесь окончания обработки текущего документа.')
+    async with job_lock:
+        current=policy.state()
+        active_id=current['current']['id']
+        if h.get('x-policy-id')!=active_id:
+            raise Reject(409,'Редакция уже изменилась. Откройте раздел политики заново.')
+        if path=='/api/policy/restore':
+            prev=current['previous']
+            if not prev or h.get('x-previous-id')!=prev['id']:
+                raise Reject(409,'Проверьте предыдущую редакцию.')
+            return 200,policy.restore(current),[]
+        if h.get('content-type')!='application/octet-stream':raise Reject(415,'Ожидается файл политики.')
+        if path=='/api/policy/preview':
+            name=source_name(h,'')
+            if name.rsplit('.',1)[-1].lower() not in policy.MIMES:
+                raise Reject(415,'Выберите документ DOCX или PDF.')
+            raw=await asyncio.wait_for(body(receive,h,policy.LIMIT),60)
+            digest=hashlib.sha256(raw).digest()
+            result=json.loads(await run_worker(raw,name))
+            access(h,sess)
+            nonce=secrets.token_urlsafe(24)
+            sess['draft']=(nonce,active_id,name,digest,time.monotonic()+1800)
+            return 200,dict(result,token=nonce),[]
+        packet=await asyncio.wait_for(body(receive,h,policy.LIMIT+16384),60)
+        access(h,sess)
+        draft=sess.get('draft')
+        if not draft or draft[1]!=active_id or draft[4]<=time.monotonic() or draft[0]!=h.get('x-draft-token'):
+            raise Reject(409,'Предпросмотр устарел. Загрузите документ заново.')
+        end=packet.find(b'\n',0,16384)
+        if end<0:raise Reject(400,'Не найдены параметры политики.')
+        try:fields=json.loads(packet[:end])
+        except (ValueError,RecursionError):raise Reject(400,'Проверьте параметры политики.')
+        raw=memoryview(packet)[end+1:]
+        if not hmac.compare_digest(hashlib.sha256(raw).digest(),draft[3]):
+            raise Reject(409,'Загружен другой документ. Повторите проверку.')
+        updated=policy.replace(current,raw,draft[2],fields)
+        sess.pop('draft',None)
+        return 200,updated,[]
+
 
 async def handle(scope,receive):
     path=scope['path'];method=scope['method']
@@ -94,7 +153,18 @@ async def handle(scope,receive):
     key,sess=session(h)
     if method=='GET' and path=='/api/session':
         return 200,({'authenticated':True,'csrf':sess['csrf']} if sess else {'authenticated':False}),[]
-    if method!='POST' or path not in ('/api/login','/api/logout','/api/report'):raise Reject(404,'Страница не найдена.')
+    if method=='GET' and path in ('/api/policy','/api/policy/file'):
+        if not sess:raise Reject(401,'Войдите в систему ещё раз.')
+        record=policy.state()
+        if path=='/api/policy':return 200,record,[]
+        item=record['current']
+        if item['id']=='original':raise Reject(404,'У встроенной редакции нет загруженного файла.')
+        content=policy.source(item).read_bytes()
+        if hashlib.sha256(content).hexdigest()!=item['sha256']:raise Reject(500,'Не удалось проверить файл политики.')
+        fn=f"Policy_{item['date']}.{item['ext']}"
+        return 200,content,[(b'content-disposition',f'attachment; filename="{fn}"'.encode())]
+    if method!='POST' or path not in ('/api/login','/api/logout','/api/report','/api/policy/preview',
+                                      '/api/policy/apply','/api/policy/restore'):raise Reject(404,'Страница не найдена.')
     if h.get('origin')!=ORIGIN:raise Reject(403,'Обновите страницу приложения.')
     if path=='/api/login':
         if h.get('content-type','').split(';')[0]!='application/json':raise Reject(415,'Требуется JSON.')
@@ -127,14 +197,19 @@ async def handle(scope,receive):
     if path=='/api/logout':
         sessions.pop(key,None)
         return 200,{'ok':True},[cookie('',0)]
+    if path.startswith('/api/policy/'):
+        try:return await change_policy(path,h,receive,sess)
+        except policy.InputError as e:raise Reject(422,str(e))
     if h.get('content-type','')!='application/pdf':raise Reject(415,'Загрузите файл PDF.')
     if job_lock.locked():raise Reject(503,'Сейчас обрабатывается другой отчёт. Повторите через минуту.')
     async with job_lock:
         raw=await asyncio.wait_for(body(receive,h,MAX),60)
         if not raw.startswith(b'%PDF-'):raise Reject(422,'Файл не является PDF.')
-        name=unquote(h.get('x-source-name','WABCO.pdf')[:500]).replace('\x00','_')[:100]
-        report=await run_worker(raw,name)
-        if session(h)[1] is None:raise Reject(401,'Сессия истекла. Войдите заново.')
+        active=policy.state()['current']
+        if h.get('x-policy-id',active['id'])!=active['id']:
+            raise Reject(409,'Гарантийная политика изменилась. Откройте раздел политики и проверьте новую редакцию.')
+        report=await run_worker(raw,source_name(h,'WABCO.pdf'),active)
+        access(h,sess)
         return 200,report,[]
 
 async def app(scope,receive,send):
@@ -148,7 +223,8 @@ async def app(scope,receive,send):
     except Exception as exc:
         print('Request error:',type(exc).__name__,file=sys.stderr)
         status,data,extra=500,{'error':'Ошибка сервиса. Проверьте установку и повторите попытку.'},[]
-    if isinstance(data,bytes):
+    if isinstance(data,bytes) and scope['path']=='/api/policy/file':mime='application/octet-stream'
+    elif isinstance(data,bytes):
         mime=FILES.get(scope['path'],('', 'application/json'))[1]
     else:
         data=json.dumps(data).encode();mime='application/json'

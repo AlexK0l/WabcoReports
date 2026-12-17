@@ -11,11 +11,13 @@ import urllib.request
 from urllib.error import URLError
 from playwright.sync_api import sync_playwright
 from test_report import samplepdf
+from test_policy import docx
 
 base='http://127.0.0.1:18082'
 def main(tmp):
     os.environ['WABCO_AUTH']=str(tmp/'users.json')
     os.environ['WABCO_ORIGIN']=base
+    os.environ['WABCO_STATE']=str(tmp/'policy')
     import manage
     password=secrets.token_urlsafe(20)
     salt=secrets.token_hex(16)
@@ -50,6 +52,25 @@ def main(tmp):
             p.wait_for_selector('#workspace')
             p.reload()
             p.wait_for_selector('#workspace')
+            p.click('#goPolicy')
+            p.wait_for_selector('#pickPolicy:enabled')
+            p.locator('#policyFile').set_input_files({'name':'terms.docx','mimeType':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','buffer':docx()})
+            p.wait_for_selector('#policyReview')
+            assert p.input_value('#edit_base_km')=='120000'
+            assert p.input_value('#edit_brake_km')=='170000'
+            assert p.is_disabled('#applyPolicy')
+            for size in (390,320,1360):
+                p.set_viewport_size({'width':size,'height':840})
+                assert p.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+            p.fill('#edit_base_km','110000')
+            p.check('#policyConfirm')
+            p.click('#applyPolicy')
+            p.wait_for_selector('#policyDownload')
+            p.reload()
+            p.click('#goPolicy')
+            p.wait_for_selector('#restorePolicy:enabled')
+            assert '02.03.2027' in p.inner_text('#activeDate')
+            p.click('#goReport')
             p.locator('#file').set_input_files({'name':'test.pdf','mimeType':'application/pdf','buffer':b'Bad PDF'})
             p.click('#generate')
             p.wait_for_selector('#error')
@@ -68,7 +89,14 @@ def main(tmp):
             assert len((tmp/'demo.csv').read_text(encoding='utf-8-sig').splitlines())==4
             content=subprocess.check_output(['pdftotext',str(tmp/'demo.pdf'),'-']).decode()
             assert content.count('DEMOTRAILER000001')==5
+            assert content.count('02.03.2027')==5
+            assert '109 769,0' in ' '.join(content.split())
             p.click('#new')
+            p.click('#goPolicy')
+            p.once('dialog',lambda dialog:dialog.accept())
+            p.click('#restorePolicy')
+            p.wait_for_selector('#policyDownload',state='hidden')
+            assert '01.04.2026' in p.inner_text('#activeDate')
             p.click('#logout')
             p.wait_for_selector('#signin')
             assert not errors,errors
