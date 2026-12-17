@@ -1,0 +1,74 @@
+"""Optional, runs only against a temporary loopback service with invented data."""
+from pathlib import Path
+import os
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from urllib.error import URLError
+from playwright.sync_api import sync_playwright
+from test_report import samplepdf
+
+base='http://127.0.0.1:18082'
+def main(tmp):
+    os.environ['WABCO_AUTH']=str(tmp/'users.json')
+    os.environ['WABCO_ORIGIN']=base
+    import manage
+    password=secrets.token_urlsafe(20)
+    salt=secrets.token_hex(16)
+    manage.write({'demo':{'salt':salt,'hash':manage.derive(password,salt)}})
+    proc=subprocess.Popen([sys.executable,'-m','uvicorn','web:app','--host','127.0.0.1','--port','18082','--lifespan','off','--no-access-log'])
+    try:
+        for _ in range(50):
+            if proc.poll() is not None:raise RuntimeError('uvicorn failed')
+            try:
+                with urllib.request.urlopen(base+'/healthz',timeout=1) as resp:
+                    if resp.status==200:break
+            except URLError:time.sleep(.12)
+        with sync_playwright() as pw:
+            chrome=shutil.which('google-chrome')
+            browser=pw.chromium.launch(headless=True,executable_path=chrome)
+            p=browser.new_page(viewport={'width':1360,'height':860})
+            p.set_default_timeout(12000)
+            errors=[]
+            p.on('pageerror',lambda e: errors.append(str(e)))
+            p.goto(base,wait_until='networkidle')
+            p.wait_for_selector('#signin')
+            p.fill('#username','demo')
+            p.fill('#password','incorrect')
+            p.click('#signin .primary')
+            p.wait_for_selector('#loginerror')
+            p.fill('#password',password)
+            p.click('#signin .primary')
+            p.wait_for_selector('#workspace')
+            p.locator('#file').set_input_files({'name':'test.pdf','mimeType':'application/pdf','buffer':b'Bad PDF'})
+            p.click('#generate')
+            p.wait_for_selector('#error')
+            p.locator('#file').set_input_files({'name':'Проверка.pdf','mimeType':'application/pdf','buffer':samplepdf()})
+            p.click('#generate')
+            p.wait_for_selector('#result')
+            assert p.inner_text('#model')=='DEMO'
+            assert '35,2' in p.inner_text('#extra')
+            for size in (1360,390,320):
+                p.set_viewport_size({'width':size,'height':840})
+                assert p.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+            for kind in ['pdf','csv']:
+                with p.expect_download() as dl:
+                    p.click('#'+kind)
+                dl.value.save_as(tmp/('demo.'+kind))
+            assert len((tmp/'demo.csv').read_text(encoding='utf-8-sig').splitlines())==4
+            content=subprocess.check_output(['pdftotext',str(tmp/'demo.pdf'),'-']).decode()
+            assert content.count('DEMOTRAILER000001')==5
+            p.click('#new')
+            p.click('#logout')
+            p.wait_for_selector('#signin')
+            assert not errors,errors
+            browser.close()
+    finally:
+        proc.terminate();proc.wait(timeout=10)
+    print('Browser login, invalid upload, PDF + CSV, mobile layout, logout OK')
+if __name__=='__main__':
+    with tempfile.TemporaryDirectory() as td:main(Path(td))

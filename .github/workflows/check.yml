@@ -1,0 +1,33 @@
+name: Report and web tests
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Ubuntu packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-reportlab python3-uvicorn poppler-utils python3-venv caddy
+      - name: Check installer and Caddy
+        run: |
+          bash -n deploy/install.sh
+          bash -n deploy/rollback.sh
+          sed 's/@DOMAIN@/odr.example.com/g' deploy/site.caddy > /tmp/wabco.caddy
+          caddy validate --config /tmp/wabco.caddy --adapter caddyfile
+          node --check static/app.js
+      - name: Test PDF and CSV
+        run: /usr/bin/python3 -m unittest discover -s tests -v
+      - name: Test login and PDF upload in Chrome
+        run: |
+          /usr/bin/python3 -m venv --system-site-packages /tmp/odr-test
+          /tmp/odr-test/bin/pip install playwright==1.51.0
+          PYTHONPATH=. /tmp/odr-test/bin/python tests/browser_flow.py

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WabcoReports — отчёты об эксплуатации</title>
+<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body>
+<header><div class="wrap top"><div class="brand"><img src="/mark.svg" width="38" height="38" alt="">Wabco<span>Reports</span></div>
+<div id="session" hidden><span id="user"></span><button id="logout" class="link">Выйти <svg viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg></button></div>
+<span id="label">САТ <span class="slash">/</span> Сервисная служба</span></div></header>
+<main class="wrap">
+<p id="startup" role="status">Подключение к сервису…</p>
+<noscript>Включите JavaScript для обработки отчётов.</noscript>
+<section id="login" hidden>
+<div class="intro"><div class="eyebrow"><i></i> WABCO ODR TRACKER</div>
+<h1>Анализ рейсов<br>полуприцепа</h1>
+<p>Загрузите выгрузку WABCO и получите технический отчёт с графиками и выводами по гарантии.</p>
+<img src="/trailer.svg" alt="" class="truck"></div>
+<form id="signin">
+<h2>Вход в систему</h2>
+<p>Используйте свою учётную запись.</p>
+<label for="username">Логин</label><input id="username" name="username" autocomplete="username" maxlength="48" placeholder="Введите логин" required>
+<label for="password">Пароль</label><div class="field"><input id="password" name="password" type="password" maxlength="128" autocomplete="current-password" placeholder="Введите пароль" required>
+<button id="eye" type="button" class="link" aria-label="Показать пароль" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="strike" d="M4 4l16 16"/></svg></button></div>
+<div id="loginerror" role="alert" hidden></div>
+<button class="primary" type="submit"><span>Войти</span><svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+</form>
+</section>
+<section id="workspace" hidden>
+<div class="eyebrow"><i></i> WABCO ODR TRACKER</div>
+<h1 id="title">Отчёт об эксплуатации</h1>
+<p id="sub">Для анализа нужен только исходный PDF из ODR Tracker.</p>
+<div class="panels">
+<div class="card">
+<form id="upload">
+<div class="row"><h2>Исходный файл</h2><span class="tag">PDF</span></div>
+<input type="file" id="file" accept=".pdf,application/pdf" hidden>
+<div id="drop">
+<div id="empty">
+<svg class="uploadIcon" viewBox="0 0 64 64"><path d="M5 22V15a4 4 0 0 1 4-4h16l6 7h23a4 4 0 0 1 4 4v5" fill="#bce3d6"/><path d="M5 22h54l2 28a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4Z" fill="#e1f4ef"/><path d="M32 46V30m-7 7 7-7 7 7"/></svg>
+<h3>Перетащите PDF сюда</h3><p>Один файл размером до 25 МБ</p>
+<button type="button" id="choose" class="secondary">Выбрать файл</button></div>
+<div id="selected" hidden><span class="tag">PDF</span><h3 id="filename"></h3><p id="filesize"></p><button class="link" type="button" id="replace">Заменить файл</button></div>
+</div>
+<div id="error" role="alert" hidden></div>
+<button class="primary" id="generate" disabled><span id="submittext">Сформировать отчёт</span><svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+</form>
+<div id="result" hidden>
+<div class="row"><h2 id="model"></h2><span class="tag">Готово</span></div>
+<p id="metadata"></p><div id="metrics"></div>
+<p id="extra"></p><p id="warnings" role="alert" hidden></p>
+<a id="pdf" class="primary" download>Скачать отчёт PDF <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></a>
+<div class="row end"><a id="csv" download>Все рейсы в CSV</a><button type="button" id="new" class="link">Новый отчёт</button></div>
+</div>
+</div>
+<aside class="card"><h2>Содержание отчёта</h2>
+<ol><li>Итоги эксплуатации</li><li>Нагрузка на оси</li><li>Скорость с грузом</li><li>Давление и торможения</li><li>Диагностика и гарантия</li></ol>
+<p>За 100% берётся настройка WABCO. Перегрузкой считается только нагрузка выше 110%.</p>
+</aside>
+</div>
+<div class="notice"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg> Файлы обрабатываются на сервере и не сохраняются в приложении.</div>
+</section>
+</main>
+<footer class="wrap"><span>САТ · Техническая аналитика</span><span>Гарантийная политика от 01.04.2026</span></footer>
+</body></html>
