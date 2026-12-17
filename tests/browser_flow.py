@@ -91,6 +91,14 @@ def main(tmp):
                 subprocess.run(['pdfdetach','-savefile',name,'-o',str(tmp/name),str(tmp/'demo.pdf')],check=True)
                 assert (tmp/name).read_bytes()==(tmp/('demo.'+kind)).read_bytes()
             content=subprocess.check_output(['pdftotext',str(tmp/'demo.pdf'),'-']).decode()
+            fonts=subprocess.check_output(['pdffonts',str(tmp/'demo.pdf')]).decode()
+            assert 'Roboto-Regular' in fonts and 'Roboto-Bold' in fonts and 'Inter-' not in fonts
+            pages=[p for p in content.split('\f') if p.strip()]
+            labels=('Основные наблюдения','Реестр превышений','Одновременные замеры',
+                    'Сравнение по нагрузке','Что проверить и почему')
+            assert len(pages)==len(labels)
+            for section,label in zip(pages,labels):
+                assert label in ' '.join(section.split())
             assert content.count('DEMOTRAILER000001')==5
             assert content.count('02.03.2027')==5
             assert '109 769,0' in ' '.join(content.split())

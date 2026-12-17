@@ -132,7 +132,7 @@ class Tests(unittest.TestCase):
         self.assertEqual((r.hist_km,r.hist_brakes),(131,14))
         self.assertEqual(r.counter,1)
         pages=outputtext(r)
-        self.assertIn('Нет максимумов',pages[1])
+        self.assertIn('Доступно 0 максимумов',' '.join(pages[1].split()))
         self.assertIn('110–120%',pages[1])
         self.assertNotIn('0,0% перегрузок',pages[0])
         self.assertIn('без отбора по нагрузке',pages[2])
@@ -183,5 +183,62 @@ class Tests(unittest.TestCase):
         self.assertEqual((len(r.over),len(r.steady)),(203,135))
         pages=outputtext(r)
         self.assertEqual(len(pages),5)
-        self.assertIn('135 рейсов',pages[2])
+        self.assertIn('выше 35,2 т в 135', ' '.join(pages[2].split()))
+        self.assertIn('Ниже — все m > T.', ' '.join(pages[2].split()))
         self.assertNotIn('Показаны самые высокие значения',pages[1])
+
+    def test_reference_pdf_fonts_headers_and_table_positions(self):
+        import xml.etree.ElementTree as ET
+        data=generate(Report(SAMPLE),'Example.pdf')
+        fonts=subprocess.check_output(['pdffonts','-'],input=data).decode()
+        for font in ['Roboto-Bold','Roboto-Regular']:
+            line=next(row for row in fonts.splitlines() if font in row)
+            self.assertIn('yes yes yes',' '.join(line.split()))
+        self.assertNotIn('Inter-',fonts)
+        xml=subprocess.check_output(['pdftotext','-bbox','-','-'],input=data)
+        pages=ET.fromstring(xml).findall('.//{*}page')
+        self.assertEqual(len(pages),5)
+        for i,page in enumerate(pages):
+            words=page.findall('.//{*}word')
+            self.assertAlmostEqual(float(page.attrib['width']),595.276,places=2)
+            self.assertAlmostEqual(float(page.attrib['height']),841.89,places=2)
+            def x(word):
+                return float(next(w for w in words if w.text==word).attrib['xMin'])
+            self.assertAlmostEqual(x('VIN'),254,places=1)
+            self.assertAlmostEqual(x('WABCO'),111,places=1)
+            if i==0:
+                for word,pos in [('Показатель',33.5),('Что',129.55),('Где',407.69)]:
+                    self.assertAlmostEqual(x(word),pos,delta=.1)
+            if i==1:
+                for word,pos in [('Нормативные',33.5),('Допустимая',163.57),('Фактические',375.67)]:
+                    self.assertAlmostEqual(x(word),pos,delta=.1)
+            for w in words:
+                self.assertGreater(float(w.attrib['xMin']),22)
+                self.assertLess(float(w.attrib['xMax']),573)
+                y=float(w.attrib['yMin'])
+                self.assertTrue(y>796 or float(w.attrib['yMax'])<790)
+
+    def test_reference_pdf_sections_and_conclusions(self):
+        pages=[' '.join(pg.split()) for pg in outputtext(Report(SAMPLE))]
+        sections=[
+            ['Основные наблюдения','Нагрузка по порядку рейсов','Полнота данных'],
+            ['Нагрузка на оси','Допустимая перегрузка (110%)','Реестр превышений','+0,8 т (112,5%)'],
+            ['Максимумы в одном рейсе','Минимальная нагрузка в рейсе','Одновременные замеры'],
+            ['Питающее давление','Среднее управляющее давление за рейс','Срабатывания ABS','Сравнение по нагрузке'],
+            ['Журнал диагностики','Код и длительность','Гарантия САТ','Что проверить и почему']]
+        for page,terms in zip(pages,sections):
+            for text in terms:self.assertIn(text,page)
+        self.assertIn('Два пика в строке могли быть достигнуты в разное время.',pages[2])
+        self.assertIn('В журналах нет одновременного замера',pages[2])
+        paired=Report(SAMPLE.replace('62 1.65 35.9','95 1.65 35.9'))
+        self.assertIn('95 км/ч при 35,9 т',' '.join(outputtext(paired)[2].split()))
+        self.assertIn('По ODR решение об отказе не принимается.',pages[4])
+
+    def test_reference_trip_number_ranges_and_threshold(self):
+        from odr import ranges
+        self.assertEqual(ranges([2,4,5,7,8,9]),'2, 4–5, 7–9')
+        report=Report(SAMPLE.replace('36.0 36.0 36.0','35.2 35.2 35.2'))
+        pages=outputtext(report)
+        self.assertNotIn('Реестр превышений',pages[1])
+        self.assertIn('Превышений нет.',' '.join(pages[1].split()))
+        self.assertNotIn('все сохранённые замеры выше порога',pages[2])
