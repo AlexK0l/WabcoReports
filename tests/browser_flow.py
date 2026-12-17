@@ -19,7 +19,7 @@ def main(tmp):
     import manage
     password=secrets.token_urlsafe(20)
     salt=secrets.token_hex(16)
-    manage.write({'demo':{'salt':salt,'hash':manage.derive(password,salt)}})
+    manage.write({'admin':{'salt':salt,'hash':manage.derive(password,salt)}})
     proc=subprocess.Popen([sys.executable,'-m','uvicorn','web:app','--host','127.0.0.1','--port','18082','--lifespan','off','--no-access-log'])
     try:
         for _ in range(50):
@@ -37,12 +37,18 @@ def main(tmp):
             p.on('pageerror',lambda e: errors.append(str(e)))
             p.goto(base,wait_until='networkidle')
             p.wait_for_selector('#signin')
-            p.fill('#username','demo')
+            assert p.locator('#signin input').count()==1
+            assert p.locator('#signin input').get_attribute('type')=='password'
             p.fill('#password','incorrect')
             p.click('#signin .primary')
             p.wait_for_selector('#loginerror')
+            assert p.inner_text('#loginerror')=='Неверный пароль.'
             p.fill('#password',password)
-            p.click('#signin .primary')
+            with p.expect_request('**/api/login') as sent:
+                p.press('#password','Enter')
+            assert set(sent.value.post_data_json)=={'password'}
+            p.wait_for_selector('#workspace')
+            p.reload()
             p.wait_for_selector('#workspace')
             p.locator('#file').set_input_files({'name':'test.pdf','mimeType':'application/pdf','buffer':b'Bad PDF'})
             p.click('#generate')

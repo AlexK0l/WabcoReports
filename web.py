@@ -12,7 +12,7 @@ import secrets
 import sys
 import time
 from urllib.parse import unquote
-from manage import credentials,verify
+from manage import MAX_PASSWORD_LENGTH,password_version,verify
 
 ROOT=Path(__file__).resolve().parent
 ORIGIN=os.environ.get('WABCO_ORIGIN','').rstrip('/')
@@ -67,7 +67,7 @@ def session(h):
     now=time.monotonic()
     for k in [k for k,s in sessions.items() if s['until']<=now]:sessions.pop(k,None)
     sess=sessions.get(token)
-    if sess and credentials().get(sess['user'],{}).get('salt')!=sess['version']:
+    if sess and password_version()!=sess['version']:
         sess=None;sessions.pop(token,None)
     return token,sess
 
@@ -93,16 +93,18 @@ async def handle(scope,receive):
     if method=='GET' and path in FILES:return 200,asset(path),[]
     key,sess=session(h)
     if method=='GET' and path=='/api/session':
-        return 200,({'user':sess['user'],'csrf':sess['csrf']} if sess else {'user':None}),[]
+        return 200,({'authenticated':True,'csrf':sess['csrf']} if sess else {'authenticated':False}),[]
     if method!='POST' or path not in ('/api/login','/api/logout','/api/report'):raise Reject(404,'Страница не найдена.')
     if h.get('origin')!=ORIGIN:raise Reject(403,'Обновите страницу приложения.')
     if path=='/api/login':
         if h.get('content-type','').split(';')[0]!='application/json':raise Reject(415,'Требуется JSON.')
         try:
             req=json.loads(await asyncio.wait_for(body(receive,h,2048),10))
-            user=req['user'];password=req['password']
-            if not isinstance(user,str) or not isinstance(password,str) or len(password)>128:raise ValueError()
-        except (ValueError,TypeError,KeyError):raise Reject(400,'Проверьте логин и пароль.')
+            if not isinstance(req,dict) or req.keys()!={'password'}:raise ValueError()
+            password=req['password']
+            if not isinstance(password,str) or not password or len(password)>MAX_PASSWORD_LENGTH:raise ValueError()
+            password.encode('utf-8')
+        except (ValueError,TypeError):raise Reject(400,'Проверьте пароль и повторите вход.')
         ip=scope['client'][0] if scope.get('client') else 'local'
         now=time.monotonic()
         for addr in [a for a,times in attempts.items() if not times or times[-1]<now-600]:attempts.pop(addr,None)
@@ -110,16 +112,16 @@ async def handle(scope,receive):
         if len(history)>=6 or sum(len(a) for a in attempts.values())>=120:raise Reject(429,'Слишком много попыток. Попробуйте через 10 минут.')
         if login_lock.locked():raise Reject(429,'Повторите вход через несколько секунд.')
         async with login_lock:
-            version=await asyncio.to_thread(verify,user,password)
+            version=await asyncio.to_thread(verify,password)
         if not version:
             attempts[ip]=history+[now]
-            raise Reject(401,'Неверный логин или пароль.')
+            raise Reject(401,'Неверный пароль.')
         attempts.pop(ip,None)
         sessions.pop(key,None)
         if len(sessions)>=200:sessions.pop(next(iter(sessions)))
         token=secrets.token_urlsafe(32);csrf=secrets.token_hex(32)
-        sessions[token]=dict(user=user,csrf=csrf,until=now+TTL,version=version)
-        return 200,dict(user=user,csrf=csrf),[cookie(token,TTL)]
+        sessions[token]=dict(csrf=csrf,until=now+TTL,version=version)
+        return 200,dict(authenticated=True,csrf=csrf),[cookie(token,TTL)]
     if not sess:raise Reject(401,'Войдите в систему ещё раз.')
     if not hmac.compare_digest(h.get('x-csrf-token','').encode(),sess['csrf'].encode()):raise Reject(403,'Обновите страницу и повторите запрос.')
     if path=='/api/logout':

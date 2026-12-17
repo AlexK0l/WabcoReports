@@ -26,9 +26,9 @@ function setBusy(val){
 function updateSession(data){
   sessionNumber++;
   csrf=data.csrf||'';
-  clearFiles();text('user',data.user||'');message('loginerror');
-  show('startup',false);show('login',!data.user);show('label',!data.user);
-  show('workspace',!!data.user);show('session',!!data.user);
+  clearFiles();message('loginerror');
+  show('startup',false);show('login',!data.authenticated);show('label',!data.authenticated);
+  show('workspace',!!data.authenticated);show('session',!!data.authenticated);
   $('password').value='';
   if ($('password').type==='text') $('eye').click();
 }
@@ -51,9 +51,9 @@ $('signin').onsubmit=async ev=>{
   const btn=$('signin').querySelector('[type=submit]');
   btn.disabled=true;
   try{
-    const body=JSON.stringify({user:$('username').value.trim(),password:$('password').value});
+    const body=JSON.stringify({password:$('password').value});
     updateSession(await request('login',body,{'Content-Type':'application/json'}));
-  }catch(e){message('loginerror',explain(e));}
+  }catch(e){message('loginerror',explain(e));$('password').focus();$('password').select();}
   finally{btn.disabled=false;}
 };
 $('eye').onclick=()=>{

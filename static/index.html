@@ -5,7 +5,7 @@
 <link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
 <body>
 <header><div class="wrap top"><div class="brand"><img src="/mark.svg" width="38" height="38" alt="">Wabco<span>Reports</span></div>
-<div id="session" hidden><span id="user"></span><button id="logout" class="link">Выйти <svg viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg></button></div>
+<div id="session" hidden><button id="logout" class="link">Выйти <svg viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg></button></div>
 <span id="label">САТ <span class="slash">/</span> Сервисная служба</span></div></header>
 <main class="wrap">
 <p id="startup" role="status">Подключение к сервису…</p>
@@ -15,10 +15,9 @@
 <h1>Анализ рейсов<br>полуприцепа</h1>
 <p>Загрузите выгрузку WABCO и получите технический отчёт с графиками и выводами по гарантии.</p>
 <img src="/trailer.svg" alt="" class="truck"></div>
-<form id="signin">
+<form id="signin" method="post">
 <h2>Вход в систему</h2>
-<p>Используйте свою учётную запись.</p>
-<label for="username">Логин</label><input id="username" name="username" autocomplete="username" maxlength="48" placeholder="Введите логин" required>
+<p>Введите пароль для доступа к отчётам.</p>
 <label for="password">Пароль</label><div class="field"><input id="password" name="password" type="password" maxlength="128" autocomplete="current-password" placeholder="Введите пароль" required>
 <button id="eye" type="button" class="link" aria-label="Показать пароль" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="strike" d="M4 4l16 16"/></svg></button></div>
 <div id="loginerror" role="alert" hidden></div>

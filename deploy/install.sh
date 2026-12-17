@@ -57,9 +57,9 @@ install -m 0644 static/* "$rev/static/"
 install -m 0644 fonts/* "$rev/fonts/"
 if [[ ! -f "$etc/users.json" ]]; then
     [[ -t 0 ]] || fail 'Для задания пароля откройте интерактивный терминал.'
-    /usr/bin/python3 -B "$rev/manage.py" set admin
+    /usr/bin/python3 -B "$rev/manage.py" set
 fi
-runuser -u wabco-reports -- /usr/bin/python3 -B "$rev/manage.py" list >/dev/null
+runuser -u wabco-reports -- /usr/bin/python3 -B "$rev/manage.py" check
 install -m 0700 deploy/rollback.sh "$backup/rollback.sh"
 rollback(){
     trap - ERR INT TERM
@@ -78,7 +78,7 @@ systemctl enable wabco-reports
 systemctl restart wabco-reports
 ok=0
 for n in {1..20}; do
-    if curl --noproxy '*' -fsS --max-time 2 -H "Host: $domain" http://127.0.0.1:18082/api/session 2>/dev/null | grep -q '"user": null'; then ok=1;break;fi
+    if curl --noproxy '*' -fsS --max-time 2 -H "Host: $domain" http://127.0.0.1:18082/api/session 2>/dev/null | grep -q '"authenticated": false'; then ok=1;break;fi
     sleep 1
 done
 if (( ! ok )); then echo 'Не удалось запустить WabcoReports.' >&2; rollback; fi
@@ -89,9 +89,9 @@ caddy validate --config "$config" --adapter caddyfile
 systemctl reload caddy
 trap - ERR INT TERM
 echo "Служба запущена. Откат сразу после установки: bash $backup/rollback.sh"
-echo "Вход: https://$domain/   Логин первой установки: admin"
+echo "Вход по паролю на https://$domain/"
 for n in {1..12}; do
-    if curl --noproxy '*' --resolve "$domain:443:127.0.0.1" --max-time 4 -fsS "https://$domain/api/session" 2>/dev/null | grep -q '"user": null'; then
+    if curl --noproxy '*' --resolve "$domain:443:127.0.0.1" --max-time 4 -fsS "https://$domain/api/session" 2>/dev/null | grep -q '"authenticated": false'; then
         echo 'HTTPS и форма входа отвечают.';exit 0
     fi
     sleep 2

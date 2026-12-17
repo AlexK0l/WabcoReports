@@ -14,7 +14,6 @@ header{background:white;border-bottom:1px solid var(--line)}
 .brand img{margin-right:11px}
 #label,#session{font-size:14px;color:var(--muted)}
 .slash{color:#b4c1c7;margin:0 10px}
-#session{gap:20px}
 main{flex:1;display:grid;align-items:center;padding:46px 0}
 #login,.card{border-radius:20px;box-shadow:0 14px 42px rgba(14,48,62,.055);background:white;border:1px solid var(--line)}
 #login{display:grid;grid-template-columns:1.04fr 1fr;overflow:hidden;width:min(960px,100%);margin:auto}
@@ -77,5 +76,5 @@ li:before{content:"0" counter(item);font-size:12px;color:var(--accent);font-weig
 #metadata{margin-top:9px;overflow-wrap:anywhere}
 .end{margin-top:22px}
 @media(max-width:850px){#signin,.intro{padding:36px 29px}.panels{grid-template-columns:minmax(0,1fr)}.card{padding:24px}.intro{display:flex;flex-direction:column;justify-content:center}#login{grid-template-columns:1fr 1.12fr}}
-@media(max-width:660px){.top{height:64px}.brand{font-size:18px}.brand img{width:32px;height:32px;margin-right:8px}#label,#user{display:none}main{padding:25px 0}.wrap{width:calc(100% - 32px)}#login{grid-template-columns:minmax(0,1fr)}.intro{min-height:152px;padding:25px 22px}.intro h1{font-size:26px;margin:10px 0 0;letter-spacing:-1px}.intro p{display:none}.truck{position:absolute;right:6px;bottom:15px;width:37%;margin:0}#signin{padding:27px 22px 32px}#signin h2{font-size:23px}#signin p{font-size:14px;margin-bottom:20px}footer{align-items:flex-start;flex-direction:column;gap:7px;padding:15px 0}.card{padding:21px 17px}h2{font-size:20px}.panels{gap:15px;margin-top:21px}#workspace h1{font-size:29px}.notice{font-size:12px}#metrics b{font-size:18px}#metrics div{padding:11px}#filename{font-size:15px}.end{font-size:13px}}
+@media(max-width:660px){.top{height:64px}.brand{font-size:18px}.brand img{width:32px;height:32px;margin-right:8px}#label{display:none}main{padding:25px 0}.wrap{width:calc(100% - 32px)}#login{grid-template-columns:minmax(0,1fr)}.intro{min-height:152px;padding:25px 22px}.intro h1{font-size:26px;margin:10px 0 0;letter-spacing:-1px}.intro p{display:none}.truck{position:absolute;right:6px;bottom:15px;width:37%;margin:0}#signin{padding:27px 22px 32px}#signin h2{font-size:23px}#signin p{font-size:14px;margin-bottom:20px}footer{align-items:flex-start;flex-direction:column;gap:7px;padding:15px 0}.card{padding:21px 17px}h2{font-size:20px}.panels{gap:15px;margin-top:21px}#workspace h1{font-size:29px}.notice{font-size:12px}#metrics b{font-size:18px}#metrics div{padding:11px}#filename{font-size:15px}.end{font-size:13px}}
 @media(max-width:410px){.truck{display:none}.intro{min-height:132px}}
