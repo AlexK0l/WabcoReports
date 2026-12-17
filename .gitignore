@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+*.pdf
+*.csv
+*.docx
+*.xlsx
+*.pem
+*.key
+accounts*
+users*
+*.log
+*.db
+data/
+uploads/
+output/
