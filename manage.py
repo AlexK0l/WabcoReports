@@ -12,6 +12,8 @@ import secrets
 import tempfile
 
 FILE=Path(os.environ.get('WABCO_AUTH','/etc/wabco-reports/users.json'))
+MIN_PASSWORD_LENGTH=8
+MAX_PASSWORD_LENGTH=128
 
 def derive(password,salt):
     return hashlib.scrypt(password.encode('utf-8'),salt=bytes.fromhex(salt),n=2**17,r=8,p=1,maxmem=192*1024**2,dklen=32).hex()
@@ -50,9 +52,9 @@ def main():
     if args.action=='set':
         print('Учётная запись приложения:',args.user)
         while True:
-            p=getpass.getpass('Новый пароль (12–128 символов): ')
-            if len(p.strip())<12 or len(p)>128:
-                print('Введите от 12 до 128 символов.');continue
+            p=getpass.getpass(f'Новый пароль ({MIN_PASSWORD_LENGTH}–{MAX_PASSWORD_LENGTH} символов): ')
+            if len(p.strip())<MIN_PASSWORD_LENGTH or len(p)>MAX_PASSWORD_LENGTH:
+                print(f'Введите от {MIN_PASSWORD_LENGTH} до {MAX_PASSWORD_LENGTH} символов.');continue
             if p==getpass.getpass('Повторите пароль: '):break
             print('Пароли различаются.')
         salt=secrets.token_hex(16)
