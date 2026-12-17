@@ -31,7 +31,7 @@ def main(tmp):
                     if resp.status==200:break
             except URLError:time.sleep(.12)
         with sync_playwright() as pw:
-            chrome=shutil.which('google-chrome')
+            chrome=shutil.which('google-chrome') or shutil.which('chromium')
             browser=pw.chromium.launch(headless=True,executable_path=chrome)
             p=browser.new_page(viewport={'width':1360,'height':860})
             p.set_default_timeout(12000)
@@ -82,16 +82,21 @@ def main(tmp):
             for size in (1360,390,320):
                 p.set_viewport_size({'width':size,'height':840})
                 assert p.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
-            for kind in ['pdf','csv']:
+            for kind in ['pdf','csv','events','diagnostics']:
                 with p.expect_download() as dl:
                     p.click('#'+kind)
                 dl.value.save_as(tmp/('demo.'+kind))
             assert len((tmp/'demo.csv').read_text(encoding='utf-8-sig').splitlines())==4
+            for kind,name in [('csv','trips.csv'),('events','events.csv'),('diagnostics','diagnostics.csv')]:
+                subprocess.run(['pdfdetach','-savefile',name,'-o',str(tmp/name),str(tmp/'demo.pdf')],check=True)
+                assert (tmp/name).read_bytes()==(tmp/('demo.'+kind)).read_bytes()
             content=subprocess.check_output(['pdftotext',str(tmp/'demo.pdf'),'-']).decode()
             assert content.count('DEMOTRAILER000001')==5
             assert content.count('02.03.2027')==5
             assert '109 769,0' in ' '.join(content.split())
             p.click('#new')
+            for kind in ['pdf','csv','events','diagnostics']:
+                assert p.locator('#'+kind).get_attribute('href') is None
             p.click('#goPolicy')
             p.once('dialog',lambda dialog:dialog.accept())
             p.click('#restorePolicy')

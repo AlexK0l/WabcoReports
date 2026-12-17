@@ -5,7 +5,7 @@ function text(id,str){$(id).textContent=str;}
 function show(id,visible){$(id).hidden=!visible;}
 function message(id,str=''){text(id,str);show(id,!!str);}
 function clearFiles(){
-  for (const id of ['pdf','csv']) {
+  for (const id of ['pdf','csv','events','diagnostics']) {
     if ($(id).href) URL.revokeObjectURL($(id).href);
     $(id).removeAttribute('href');
   }
@@ -103,6 +103,7 @@ $('upload').onsubmit=async ev=>{
     if(sessionNumber!==old)return;
     link('pdf',a.pdf,'application/pdf',a.name+'.pdf');
     link('csv',a.csv,'text/csv;charset=utf-8',a.name+'_trips.csv');
+    for (const id of ['events','diagnostics']) link(id,a[id],'text/csv;charset=utf-8',a.name+'_'+id+'.csv');
     text('model',a.model||'Отчёт ODR');
     text('metadata',[a.vin?'VIN '+a.vin:'',a.date,'5 страниц','Политика от '+a.policy_date+(a.policy_id==='original'?'':' / '+a.policy_id.slice(0,8))].filter(Boolean).join(' · '));
     for (const [v,l] of [[a.count,'Рейсов в анализе'],[a.km+' км','Общий пробег'],[a.over??'—','С перегрузкой'],[a.steady??'—','Все замеры выше порога']]){
